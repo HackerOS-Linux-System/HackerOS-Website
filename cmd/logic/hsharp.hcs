@@ -2,8 +2,8 @@ include <doc_copy>
 include <../data/hsharp_sections>
 
 !! [id kontenera, nazwa sekcji]
-let HS_SEC_IDS: List<Str> = ["sec-intro", "sec-install", "sec-struktura", "sec-podstawy", "sec-sterowanie", "sec-organizacja", "sec-async", "sec-typy", "sec-zaawansowane", "sec-przyklady", "sec-gramatyka", "sec-tests", "sec-modules", "sec-examples-extra", "sec-playground"]
-let HS_SEC_NAMES: List<Str> = ["intro", "install", "struktura", "podstawy", "sterowanie", "organizacja", "async", "typy", "zaawansowane", "przyklady", "gramatyka", "tests", "modules", "examples-extra", "playground"]
+let HS_SEC_IDS: List<Str> = ["sec-intro", "sec-install", "sec-struktura", "sec-podstawy", "sec-sterowanie", "sec-organizacja", "sec-async", "sec-typy", "sec-zaawansowane", "sec-przyklady", "sec-gramatyka", "sec-tests", "sec-modules", "sec-nowosci", "sec-examples-extra", "sec-playground"]
+let HS_SEC_NAMES: List<Str> = ["intro", "install", "struktura", "podstawy", "sterowanie", "organizacja", "async", "typy", "zaawansowane", "przyklady", "gramatyka", "tests", "modules", "nowosci", "examples-extra", "playground"]
 
 fun hs_inject_sections() [
     let reg = hsharp_sections()
