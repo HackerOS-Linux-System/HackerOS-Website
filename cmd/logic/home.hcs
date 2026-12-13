@@ -5,23 +5,39 @@ include <../data/home_t>
 let typing_words: Any = []
 let typing_idx = 0
 let typing_timer: Any = null
+let typing_pause: Any = null     !! oczekujacy setTimeout (pauza miedzy slowami)
 let typing_word: Any = ""
 let typing_j = 0
 let home_trans: Any = null
 
 !! ── efekt pisania ──────────────────────────────────────────────────────
+!! Zawsze dziala co najwyzej JEDNA pętla: interwal (typing_timer) albo pauza
+!! (typing_pause). typing_stop() zatrzymuje obie, wiec zmiana jezyka nie
+!! zostawia "osieroconych" timerow, ktore dopisywaly litery w nieskonczonosc.
+fun typing_stop() [
+    if typing_timer != null [
+        clearInterval(typing_timer)
+        typing_timer = null
+    ]
+    if typing_pause != null [
+        clearTimeout(typing_pause)
+        typing_pause = null
+    ]
+]
+
 fun typing_type_tick() [
     let el = document.getElementById("typing")
     if typing_j < typing_word.length [
         el.textContent = el.textContent + typing_word.charAt(typing_j)
         typing_j = typing_j + 1
     ] else [
-        clearInterval(typing_timer)
-        setTimeout(typing_delete_word, 2000)
+        typing_stop()
+        typing_pause = setTimeout(typing_delete_word, 2000)
     ]
 ]
 
 fun typing_type_word(w: Any) [
+    typing_stop()
     typing_word = w
     typing_j = 0
     typing_timer = setInterval(typing_type_tick, 100)
@@ -32,17 +48,19 @@ fun typing_delete_tick() [
     if el.textContent.length > 0 [
         el.textContent = el.textContent.slice(0, -1)
     ] else [
-        clearInterval(typing_timer)
+        typing_stop()
         typing_idx = (typing_idx + 1) % typing_words.length
-        setTimeout(typing_next_word, 500)
+        typing_pause = setTimeout(typing_next_word, 500)
     ]
 ]
 
 fun typing_next_word() [
+    typing_pause = null
     typing_type_word(typing_words[typing_idx])
 ]
 
 fun typing_delete_word() [
+    typing_stop()
     typing_timer = setInterval(typing_delete_tick, 50)
 ]
 
@@ -66,9 +84,7 @@ fun home_apply_lang(lang: Str) [
     set_text("nav-releases", t.navReleases)
     set_text("nav-team", t.navTeam)
     set_text("nav-docs", t.navDocs)
-    if typing_timer != null [
-        clearInterval(typing_timer)
-    ]
+    typing_stop()
     document.getElementById("typing").textContent = ""
     typing_words = t.words
     typing_idx = 0
