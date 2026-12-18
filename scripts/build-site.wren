@@ -110,7 +110,9 @@ class Plan {
     ]
   }
 
-  static emit(lines) { for (l in lines) System.print(l) }
+  static emit(lines) {
+    for (l in lines) System.print(l)
+  }
 
   static run(pages) {
     var selfPath = Process.allArguments.count > 1 ? Process.allArguments[1] : "scripts/build-site.wren"
