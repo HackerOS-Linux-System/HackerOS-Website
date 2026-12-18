@@ -1,6 +1,6 @@
 [package]
 -> name        => hackeros-website
--> version     => 5.1.0
+-> version     => 5.2.0
 -> description => Strona HackerOS napisana w 100% w HackerScript.
 -> authors     => ["HackerOS Team"]
 -> license     => GPL-3.0
@@ -15,7 +15,7 @@
 
 [commands]
 -> site
---> run => lua scripts/build-site.lua
+--> run => sh scripts/build-site.sh
 --> description => Buduje cala strone (cmd/pages/**/*.hcs, cmd/worker/*.hcs) do katalogu _site
 -> serve
 --> run => python3 -m http.server 8000 --directory _site
