@@ -1,114 +1,163 @@
-#!/usr/bin/env lua
--- Buduje cala strone HackerOS (100% HackerScript, use <mode:website>) do katalogu _site:
---   1. statyczne pliki (obrazy, LICENSE, README, ...) -> kopiowane bez zmian,
---   2. kazda strona cmd/pages/**/*.hcs -> _site/<sciezka>.html + _site/<sciezka>.app.js,
---   3. Service Worker (cmd/worker/sw.hcs -> sw.js) i worker playgroundu H#
---      (cmd/worker/hsharp_worker.hcs -> h-sharp/playground/worker.js).
---
--- Uzycie:   lua scripts/build-site.lua                       -- wszystko
---           lua scripts/build-site.lua cmd/pages/404.hcs     -- tylko wybrane strony (bez krokow 1 i 3)
--- Zmienne:  HACKERC   - sciezka do hackerc (domyslnie: hackerc z PATH)
---           OUT       - katalog wyjsciowy (domyslnie: _site)
---           SITE_BASE - sciezka serwisu na hostingu, np. /HackerOS-Website/. Strony 404 i offline sa
---                       serwowane pod dowolnym adresem, wiec na hostingu laduja swoj skrypt sciezka
---                       bezwzgledna. Puste (domyslnie) = sciezka wzgledna, dziala tez z file:// lokalnie.
+import "os" for Process
+import "io" for Directory, File
 
-local HACKERC   = os.getenv("HACKERC") or "hackerc"
-local OUT       = os.getenv("OUT") or "_site"
-local SITE_BASE = os.getenv("SITE_BASE") or ""
+// ---------------------------------------------------------------- pomocnicze
 
-local function q(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end
+class Util {
+  // cudzyslow powloki: 'a'\''b'
+  static q(s) { "'" + s.replace("'", "'\\''") + "'" }
 
-local function run(cmd)
-  local ok = os.execute(cmd)
-  return ok == true or ok == 0
-end
+  // porzadek leksykograficzny po bajtach (String w Wren nie ma operatora <)
+  static less(a, b) {
+    var x = a.bytes
+    var y = b.bytes
+    var n = x.count < y.count ? x.count : y.count
+    for (i in 0...n) {
+      if (x[i] != y[i]) return x[i] < y[i]
+    }
+    return x.count < y.count
+  }
 
-local function read_file(path)
-  local f = assert(io.open(path, "rb"))
-  local data = f:read("a")
-  f:close()
-  return data
-end
+  static sorted(list) {
+    list.sort {|a, b| Util.less(a, b) }
+    return list
+  }
 
-local function write_file(path, data)
-  local f = assert(io.open(path, "wb"))
-  f:write(data)
-  f:close()
-end
+  // rekurencyjnie: wszystkie pliki *.hcs pod katalogiem, posortowane
+  static findHcs(dir) {
+    var out = []
+    Util.walk_(dir, out)
+    return Util.sorted(out)
+  }
 
-local function capture(cmd)
-  local p = assert(io.popen(cmd))
-  local out = p:read("a")
-  p:close()
-  return out
-end
+  static walk_(dir, out) {
+    for (name in Directory.list(dir)) {
+      var path = dir + "/" + name
+      if (Directory.exists(path)) {
+        Util.walk_(path, out)
+      } else if (name.endsWith(".hcs")) {
+        out.add(path)
+      }
+    }
+  }
+}
 
-local function strip_ansi(s) return (s:gsub("\27%[[0-9;]*m", "")) end
+// ---------------------------------------------------------------- tryb: patch
 
-local function dirname(path) return path:match("^(.*)/[^/]*$") or "." end
-local function basename(path) return path:match("([^/]*)$") end
+class Patch {
+  // podmienia tylko PIERWSZE wystapienie (jak replace_plain w wersji Lua)
+  static run(htmlPath, script) {
+    var html = File.read(htmlPath)
+    var from = "src=\"app.js\""
+    var parts = html.split(from)
+    if (parts.count == 1) {
+      System.write(html)
+      return
+    }
+    var out = parts[0] + "src=\"" + script + "\"" + parts[1]
+    for (i in 2...parts.count) out = out + from + parts[i]
+    System.write(out)
+  }
+}
 
--- literalna podmiana (bez wzorcow Lua)
-local function replace_plain(s, from, to)
-  local i, j = s:find(from, 1, true)
-  if not i then return s end
-  return s:sub(1, i - 1) .. to .. s:sub(j + 1)
-end
+// ---------------------------------------------------------------- tryb: plan
 
-local function build_page(f)
-  local rel = f:gsub("^.*cmd/pages/", "")
-  local base = rel:gsub("%.hcs$", "")
-  local name = basename(base)
-  local tmp = capture("mktemp -d"):gsub("%s+$", "")
-  print("==> " .. rel)
-  local ok = run(q(HACKERC) .. " build " .. q(f) .. " -o " .. q(tmp) .. " >" .. q(tmp .. "/log") .. " 2>&1")
-  if not ok then
-    io.write(strip_ansi(read_file(tmp .. "/log")))
-    io.stderr:write("BLAD: " .. rel .. "\n")
-    os.exit(1)
-  end
-  run("mkdir -p " .. q(OUT .. "/" .. dirname(base)))
-  local script = name .. ".app.js"
-  if SITE_BASE ~= "" and (rel == "404.hcs" or rel == "offline.hcs") then
-    script = SITE_BASE .. script
-  end
-  local html = replace_plain(read_file(tmp .. "/index.html"), 'src="app.js"', 'src="' .. script .. '"')
-  write_file(OUT .. "/" .. base .. ".html", html)
-  run("cp " .. q(tmp .. "/app.js") .. " " .. q(OUT .. "/" .. base .. ".app.js"))
-  run("rm -rf " .. q(tmp))
-end
+class Plan {
+  // stale czesci skryptu sh; zmienne srodowiskowe rozwiazuje powloka
+  static prelude(selfPath) {
+    return [
+      "# wygenerowane przez scripts/build-site.wren -- nie edytowac recznie",
+      "HACKERC=\"${HACKERC:-hackerc}\"",
+      "OUT=\"${OUT:-_site}\"",
+      "SITE_BASE=\"${SITE_BASE:-}\"",
+      "WREN=\"${WREN:-wren_cli}\"",
+      "SELF=" + Util.q(selfPath),
+      "",
+      "strip_ansi() { sed 's/\\x1b\\[[0-9;]*m//g'; }",
+      "",
+      "build_page() {",
+      "  f=$1",
+      "  rel=${f##*cmd/pages/}",
+      "  base=${rel%.hcs}",
+      "  name=${base##*/}",
+      "  tmp=$(mktemp -d)",
+      "  echo \"==> $rel\"",
+      "  if ! \"$HACKERC\" build \"$f\" -o \"$tmp\" >\"$tmp/log\" 2>&1; then",
+      "    strip_ansi <\"$tmp/log\"",
+      "    echo \"BLAD: $rel\" >&2",
+      "    exit 1",
+      "  fi",
+      "  mkdir -p \"$OUT/$(dirname \"$base\")\"",
+      "  script=\"$name.app.js\"",
+      "  if [ -n \"$SITE_BASE\" ] && { [ \"$rel\" = 404.hcs ] || [ \"$rel\" = offline.hcs ]; }; then",
+      "    script=\"$SITE_BASE$script\"",
+      "  fi",
+      "  \"$WREN\" \"$SELF\" patch \"$tmp/index.html\" \"$script\" >\"$OUT/$base.html\"",
+      "  cp \"$tmp/app.js\" \"$OUT/$base.app.js\"",
+      "  rm -rf \"$tmp\"",
+      "}",
+      "",
+      "build_worker() {",
+      "  echo \"==> $2\"",
+      "  mkdir -p \"$(dirname \"$OUT/$2\")\"",
+      "  if ! \"$HACKERC\" build \"$1\" -o \"$OUT/$2\" >/dev/null; then",
+      "    echo \"BLAD: $1\" >&2",
+      "    exit 1",
+      "  fi",
+      "}",
+      "",
+      "mkdir -p \"$OUT\""
+    ]
+  }
 
-local function build_worker(src, dst)
-  print("==> " .. dst)
-  run("mkdir -p " .. q(dirname(OUT .. "/" .. dst)))
-  if not run(q(HACKERC) .. " build " .. q(src) .. " -o " .. q(OUT .. "/" .. dst) .. " >/dev/null") then
-    io.stderr:write("BLAD: " .. src .. "\n")
-    os.exit(1)
-  end
-end
+  static emit(lines) { for (l in lines) System.print(l) }
 
-run("mkdir -p " .. q(OUT))
+  static run(pages) {
+    var selfPath = Process.allArguments.count > 1 ? Process.allArguments[1] : "scripts/build-site.wren"
+    Plan.emit(Plan.prelude(selfPath))
 
-if #arg > 0 then
-  for _, f in ipairs(arg) do build_page(f) end
-  os.exit(0)
-end
+    // wybrane strony: tylko one (bez krokow 1 i 3)
+    if (pages.count > 0) {
+      for (f in pages) System.print("build_page " + Util.q(f))
+      return
+    }
 
-print("==> pliki statyczne")
-local excludes = { "./.git", "./.github", "./.gitignore", "./cmd", "./scripts", "./Bit.hk", "./cache" }
-if OUT:sub(1, 1) ~= "/" then excludes[#excludes + 1] = "./" .. OUT end
-local ex = {}
-for _, e in ipairs(excludes) do ex[#ex + 1] = "--exclude=" .. q(e) end
-run("tar -c " .. table.concat(ex, " ") .. " . | tar -x -C " .. q(OUT))
-write_file(OUT .. "/.nojekyll", "")
+    // 1. pliki statyczne
+    var excludes = ["./.git", "./.github", "./.gitignore", "./cmd", "./scripts", "./Bit.hk", "./cache"]
+    System.print("echo '==> pliki statyczne'")
+    System.print("EXC=''")
+    for (e in excludes) System.print("EXC=\"$EXC --exclude=" + Util.q(e) + "\"")
+    // OUT wzgledny lezy w katalogu repo -- nie wolno go skopiowac do samego siebie
+    System.print("case \"$OUT\" in /*) ;; *) EXC=\"$EXC --exclude=./$OUT\" ;; esac")
+    System.print("eval \"tar -c $EXC . | tar -x -C \\\"$OUT\\\"\"")
+    System.print(": >\"$OUT/.nojekyll\"")
 
-for f in capture("find cmd/pages -name '*.hcs' | sort"):gmatch("[^\n]+") do
-  build_page(f)
-end
+    // 2. strony
+    for (f in Util.findHcs("cmd/pages")) System.print("build_page " + Util.q(f))
 
-build_worker("cmd/worker/sw.hcs", "sw.js")
-build_worker("cmd/worker/hsharp_worker.hcs", "h-sharp/playground/worker.js")
+    // 3. workery
+    System.print("build_worker cmd/worker/sw.hcs sw.js")
+    System.print("build_worker cmd/worker/hsharp_worker.hcs h-sharp/playground/worker.js")
 
-local count = capture("find " .. q(OUT) .. " -type f | wc -l"):gsub("%s+", "")
-print("Gotowe: " .. OUT .. " (" .. count .. " plikow)")
+    System.print("count=$(find \"$OUT\" -type f | wc -l | tr -d ' ')")
+    System.print("echo \"Gotowe: $OUT ($count plikow)\"")
+  }
+}
+
+// ---------------------------------------------------------------- wejscie
+
+var args = Process.arguments
+if (args.count == 0) {
+  System.print("Uzycie: wren_cli scripts/build-site.wren plan [strony...] | patch <index.html> <skrypt>")
+  Fiber.abort("brak podkomendy")
+}
+
+var cmd = args[0]
+if (cmd == "plan") {
+  Plan.run(args.count > 1 ? args[1..-1] : [])
+} else if (cmd == "patch") {
+  if (args.count != 3) Fiber.abort("patch wymaga: <index.html> <skrypt>")
+  Patch.run(args[1], args[2])
+} else {
+  Fiber.abort("nieznana podkomenda: " + cmd)
+}
