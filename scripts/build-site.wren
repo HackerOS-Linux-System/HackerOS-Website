@@ -78,7 +78,7 @@ class Plan {
       "build_page() {",
       "  f=$1",
       "  rel=${f##*cmd/pages/}",
-      "  base=${rel%.hcs}",
+      "  base=${rel\%.hcs}",
       "  name=${base##*/}",
       "  tmp=$(mktemp -d)",
       "  echo \"==> $rel\"",
