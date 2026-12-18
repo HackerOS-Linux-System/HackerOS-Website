@@ -15,7 +15,7 @@
 
 [commands]
 -> site
---> run => sh scripts/build-site.sh
+--> run => sh -c "wren_cli scripts/build-site.wren plan | sh -e"
 --> description => Buduje cala strone (cmd/pages/**/*.hcs, cmd/worker/*.hcs) do katalogu _site
 -> serve
 --> run => python3 -m http.server 8000 --directory _site
