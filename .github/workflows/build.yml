@@ -1,7 +1,8 @@
 name: Build & Deploy HackerOS Website
 
 # Strona jest napisana w 100% w HackerScript (use <mode:website>). Workflow pobiera hackerc i bit,
-# buduje stronę komendą `bit site` (scripts/build-site.lua, Lua) i wdraża paczkę _site na GitHub Pages.
+# buduje stronę komendą `bit site` (scripts/build-site.sh + scripts/build-site.wren, Wren) i wdraża
+# paczkę _site na GitHub Pages.
 #
 # Wymagane jednorazowo: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 
@@ -26,6 +27,7 @@ env:
   SITE_DIR: _site
   HACKERC_URL: https://github.com/HackerOS-Linux-System/HackerScript/releases/download/v0.5/hackerc
   BIT_URL: https://github.com/HackerOS-Linux-System/bit/releases/download/v0.2/bit
+  WREN_URL: https://github.com/wren-lang/wren-cli/releases/download/0.4.0/wren-cli-linux-0.4.0.zip
   # Strony 404/offline ładują skrypt ścieżką bezwzględną (GitHub Pages "project site").
   SITE_BASE: /${{ github.event.repository.name }}/
 
@@ -46,16 +48,27 @@ jobs:
           chmod +x "$RUNNER_TEMP/tools/hackerc" "$RUNNER_TEMP/tools/bit"
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
 
-      - name: Install Lua
+      - name: Install Wren CLI
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq lua5.4
-          lua -v
+          set -e
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/wren.zip" "$WREN_URL"
+          unzip -q -o "$RUNNER_TEMP/wren.zip" -d "$RUNNER_TEMP/wren"
+          wren_bin=$(find "$RUNNER_TEMP/wren" -type f -name wren_cli | head -n 1)
+          test -n "$wren_bin" || { echo "::error::Brak wren_cli w archiwum"; exit 1; }
+          install -m 0755 "$wren_bin" "$RUNNER_TEMP/tools/wren_cli"
+          command -v wren_cli
 
       - name: Tool versions
         run: |
           hackerc --version
           bit --version
+
+      - name: Verify build plan (Wren -> sh syntax)
+        run: |
+          set -e
+          wren_cli scripts/build-site.wren plan > "$RUNNER_TEMP/plan.sh"
+          sh -n "$RUNNER_TEMP/plan.sh"
+          echo "Plan budowy: $(grep -c '^build_page ' "$RUNNER_TEMP/plan.sh") stron"
 
       - name: Build site (bit site -> hackerc build)
         env:
