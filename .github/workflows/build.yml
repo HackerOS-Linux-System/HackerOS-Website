@@ -1,8 +1,8 @@
 name: Build & Deploy HackerOS Website
 
 # Strona jest napisana w 100% w HackerScript (use <mode:website>). Workflow pobiera hackerc i bit,
-# buduje stronę komendą `bit site` (scripts/build-site.sh + scripts/build-site.wren, Wren) i wdraża
-# paczkę _site na GitHub Pages.
+# buduje stronę skryptem Wren scripts/build-site.wren (to samo robi `bit site`) i wdraża paczkę _site
+# na GitHub Pages.
 #
 # Wymagane jednorazowo: Settings → Pages → Build and deployment → Source: "GitHub Actions".
 
@@ -70,14 +70,16 @@ jobs:
           sh -n "$RUNNER_TEMP/plan.sh"
           echo "Plan budowy: $(grep -c '^build_page ' "$RUNNER_TEMP/plan.sh") stron"
 
-      - name: Build site (bit site -> hackerc build)
+      - name: Build site (wren plan -> hackerc build)
         env:
           BIT_HACKERC: ${{ runner.temp }}/tools/hackerc
           HACKERC: ${{ runner.temp }}/tools/hackerc
           OUT: ${{ env.SITE_DIR }}
         run: |
           set -e
-          bit site
+          # plan do pliku (nie potok), zeby blad wren_cli przerwal budowe
+          wren_cli scripts/build-site.wren plan > "$RUNNER_TEMP/plan.sh"
+          sh -e "$RUNNER_TEMP/plan.sh"
           test -f "$SITE_DIR/index.html"
           test -f "$SITE_DIR/404.html"
           test -f "$SITE_DIR/offline.html"
