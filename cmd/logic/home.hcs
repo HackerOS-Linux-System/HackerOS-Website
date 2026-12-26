@@ -156,7 +156,17 @@ fun apply_special_day(lang: Str) [
         title_el.textContent = t.title
         text_el.textContent = t.text
         section.style.display = "block"
+    ] elif (month == 11 and day >= 20) or (month == 0 and day <= 20) [
+        body.classList.add("day-christmas")
+        title_el.textContent = "Why: Holiday season"
+        text_el.textContent = "From December 20th to January 20th the site changes its look for winter: snow, a Christmas tree and lights. Merry Christmas and a happy New Year!"
+        if lang == "pl" [
+            title_el.textContent = "Dlaczego: Czas świąteczny"
+            text_el.textContent = "Od 20 grudnia do 20 stycznia strona zmienia wygląd na zimowy: śnieg, choinka i lampki. Wesołych Świąt i szczęśliwego Nowego Roku!"
+        ]
+        section.style.display = "block"
     ] else [
+        cl_rm(body, "day-christmas")
         cl_rm(body, "day-anniversary")
         cl_rm(body, "day-creator-birthday")
         section.style.display = "none"
