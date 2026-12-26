@@ -4,8 +4,6 @@ const LANG_STORAGE_KEY: Str = "hackeros_lang"
 let LANG_CODES: List<Str> = ["pl", "en", "de", "fr", "es", "it", "ru", "uk", "zh", "ja"]
 let LANG_FLAGS: List<Str> = ["🇵🇱", "🇬🇧", "🇩🇪", "🇫🇷", "🇪🇸", "🇮🇹", "🇷🇺", "🇺🇦", "🇨🇳", "🇯🇵"]
 let LANG_NAMES: List<Str> = ["Polski", "English", "Deutsch", "Français", "Español", "Italiano", "Русский", "Українська", "中文", "日本語"]
-!! Etykieta linku "Artykuly" w nawigacji (dodawana do kazdej strony)
-let NAV_ARTICLES: List<Str> = ["Artykuły", "Articles", "Artikel", "Articles", "Artículos", "Articoli", "Статьи", "Статті", "文章", "記事"]
 
 style {
 #hl-overlay{
@@ -86,14 +84,6 @@ fun lang_name(code: Str) -> Str [
     end LANG_NAMES[lang_index(code)]
 ]
 
-fun nav_articles_label(lang: Str) -> Str [
-    let i = lang_index(lang)
-    if i < 0 [
-        end NAV_ARTICLES[1]
-    ]
-    end NAV_ARTICLES[i]
-]
-
 fun get_lang() -> Str [
     let stored = localStorage.getItem(LANG_STORAGE_KEY)
     if stored != null and stored != "" and lang_supported(stored) [
@@ -106,19 +96,11 @@ fun get_lang() -> Str [
     end "pl"
 ]
 
-fun apply_nav_articles() [
-    let e = document.getElementById("nav-articles")
-    if e != null [
-        e.textContent = nav_articles_label(get_lang())
-    ]
-]
-
 fun set_lang(lang: Str) [
     if not lang_supported(lang) [
         end
     ]
     localStorage.setItem(LANG_STORAGE_KEY, lang)
-    apply_nav_articles()
 ]
 
 !! ── przelacznik jezyka (modal) ─────────────────────────────────────────
@@ -265,7 +247,6 @@ fun hl_inject_settings_btn(img_path: Str) [
 
 !! Start: sciezka ikony zalezy od katalogu strony (tools-docs/ -> ../settings.png)
 fun lang_switcher_init() [
-    apply_nav_articles()
     hl_build_modal()
     let img_path = "settings.png"
     if window.location.pathname.includes("/tools-docs/") [
