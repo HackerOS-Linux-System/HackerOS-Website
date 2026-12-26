@@ -5,25 +5,7 @@ let wn_seconds: Float = 0.0
 let wn_last: Float = 0.0
 let wn_saved: Float = 0.0
 
-fun wn_param(name: Str) -> Any [
-    let m = location.search.split(name + "=")
-    if m.length < 2 [
-        end null
-    ]
-    end m.at(1).split("&").at(0)
-]
-
 fun wn_season() -> Bool [
-    let q = wn_param("zima")
-    if q == "1" [
-        sessionStorage.setItem("hackeros_zima_test", "1")
-    ]
-    if q == "0" [
-        sessionStorage.setItem("hackeros_zima_test", "0")
-    ]
-    if sessionStorage.getItem("hackeros_zima_test") == "1" [
-        end true
-    ]
     let d = Reflect.construct(Date, [])
     let m = d.getMonth()
     let day = d.getDate()
@@ -133,30 +115,11 @@ fun wn_frame(now: Float) [
     requestAnimationFrame(wn_frame)
 ]
 
-fun wn_apply(on: Bool) [
-    document.documentElement.classList.toggle("zima", on)
-    let b = document.getElementById("zima-btn")
-    if b != null [
-        b.setAttribute("aria-pressed", String(on))
-    ]
-]
-
-fun wn_toggle() [
-    let on = not document.documentElement.classList.contains("zima")
-    if on [
-        localStorage.setItem("hackeros_zima_off", "0")
-    ]
-    if not on [
-        localStorage.setItem("hackeros_zima_off", "1")
-    ]
-    wn_apply(on)
-]
-
 fun winter_start() [
     if document.getElementById("zima-canvas") != null or not wn_season() [
         end
     ]
-    head_style("html.zima body{background-color:#0b1a30!important;background-image:radial-gradient(ellipse at 50% 0,#21446e 0,#0b1a30 65%)!important;background-attachment:fixed!important;padding-bottom:96px}html.zima header{background-color:#10223d!important;border-bottom:3px solid #eef6ff}html.zima h1,html.zima h2{text-shadow:0 0 14px rgba(170,215,255,.55)}#zima-canvas,#zima-drzewko{position:fixed;pointer-events:none;display:none}#zima-canvas{inset:0;z-index:9990}#zima-drzewko{right:12px;bottom:6px;width:clamp(70px,11vw,130px);z-index:9991}html.zima #zima-canvas,html.zima #zima-drzewko{display:block}#zima-btn{position:fixed;left:12px;bottom:12px;z-index:9992;width:40px;height:40px;border-radius:50%;border:2px solid #4db8ff;background:#10223d;color:#fff;font-size:20px;cursor:pointer}@media print{#zima-canvas,#zima-drzewko,#zima-btn{display:none!important}}")
+    head_style("html.zima body{background-color:#0b1a30!important;background-image:radial-gradient(ellipse at 50% 0,#21446e 0,#0b1a30 65%)!important;background-attachment:fixed!important;padding-bottom:96px}html.zima header{background-color:#10223d!important;border-bottom:3px solid #eef6ff}html.zima h1,html.zima h2{text-shadow:0 0 14px rgba(170,215,255,.55)}#zima-canvas,#zima-drzewko{position:fixed;pointer-events:none;}#zima-canvas{inset:0;z-index:9990}#zima-drzewko{right:12px;bottom:6px;width:clamp(70px,11vw,130px);z-index:9991}@media print{#zima-canvas,#zima-drzewko{display:none!important}}")
 
     wn_canvas = document.createElement("canvas")
     wn_canvas.id = "zima-canvas"
@@ -166,20 +129,7 @@ fun winter_start() [
 
     document.body.insertAdjacentHTML("beforeend", "<svg id=\"zima-drzewko\" viewBox=\"0 0 100 130\" aria-hidden=\"true\"><rect x=\"43\" y=\"108\" width=\"14\" height=\"18\" fill=\"#7a4a24\"/><path d=\"M50 16 76 52H62L86 82H70L96 112H4L30 82H14L38 52H24Z\" fill=\"#1f7a45\"/><path d=\"M50 16 63 34 55 31 50 37 44 31 37 34Z\" fill=\"#eef6ff\"/><path d=\"M50 2 54 12 64 12 56 19 59 29 50 23 41 29 44 19 36 12 46 12Z\" fill=\"#ffd23f\"/><g fill=\"#ff4d5a\"><circle cx=\"42\" cy=\"50\" r=\"4\"/><circle cx=\"63\" cy=\"76\" r=\"4\"/><circle cx=\"27\" cy=\"103\" r=\"4\"/></g><g fill=\"#4db8ff\"><circle cx=\"57\" cy=\"46\" r=\"4\"/><circle cx=\"36\" cy=\"78\" r=\"4\"/><circle cx=\"72\" cy=\"102\" r=\"4\"/></g><g fill=\"#ffd23f\"><circle cx=\"50\" cy=\"64\" r=\"3\"/><circle cx=\"52\" cy=\"96\" r=\"3\"/></g></svg>")
 
-    let btn = document.createElement("button")
-    btn.id = "zima-btn"
-    btn.type = "button"
-    btn.textContent = "❄"
-    btn.title = "Zimowy motyw / Winter theme"
-    btn.setAttribute("aria-label", "Zimowy motyw / Winter theme")
-    btn.addEventListener("click", wn_toggle)
-    document.body.appendChild(btn)
-
     wn_seconds = Number(sessionStorage.getItem("hackeros_zima_czas") or "0")
-    let fake = wn_param("snieg")
-    if fake != null [
-        wn_seconds = Number(fake)
-    ]
     wn_saved = wn_seconds
 
     !! mniej ruchu w systemie = brak padajacych platkow
@@ -194,7 +144,7 @@ fun winter_start() [
     ]
     wn_resize()
     window.addEventListener("resize", wn_resize)
-    wn_apply(localStorage.getItem("hackeros_zima_off") != "1")
+    document.documentElement.classList.add("zima")
     wn_last = performance.now()
     requestAnimationFrame(wn_frame)
 ]
