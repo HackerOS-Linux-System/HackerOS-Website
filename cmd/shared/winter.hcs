@@ -1,0 +1,200 @@
+let wn_flakes: Any = JSON.parse("[]")
+let wn_canvas: Any = null
+let wn_ctx: Any = null
+let wn_seconds: Float = 0.0
+let wn_last: Float = 0.0
+let wn_saved: Float = 0.0
+
+fun wn_param(name: Str) -> Any [
+    let m = location.search.split(name + "=")
+    if m.length < 2 [
+        end null
+    ]
+    end m.at(1).split("&").at(0)
+]
+
+fun wn_season() -> Bool [
+    let q = wn_param("zima")
+    if q == "1" [
+        sessionStorage.setItem("hackeros_zima_test", "1")
+    ]
+    if q == "0" [
+        sessionStorage.setItem("hackeros_zima_test", "0")
+    ]
+    if sessionStorage.getItem("hackeros_zima_test") == "1" [
+        end true
+    ]
+    let d = Reflect.construct(Date, [])
+    let m = d.getMonth()
+    let day = d.getDate()
+    end (m == 11 and day >= 20) or (m == 0 and day <= 20)
+]
+
+fun wn_flake(anywhere: Bool) -> Any [
+    let f = JSON.parse("{}")
+    let y: Float = -10.0
+    if anywhere [
+        y = Math.random() * window.innerHeight
+    ]
+    Reflect.set(f, "x", Math.random() * window.innerWidth)
+    Reflect.set(f, "y", y)
+    Reflect.set(f, "r", 1.0 + Math.random() * 3.0)
+    Reflect.set(f, "p", Math.random() * 6.28)
+    end f
+]
+
+fun wn_resize() [
+    wn_canvas.width = window.innerWidth
+    wn_canvas.height = window.innerHeight
+]
+
+!! Wysokosc zaspy: rusza po 20 s, pelna po ok. 10 minutach
+fun wn_depth() -> Float [
+    let t: Float = Math.min(Math.max((wn_seconds - 20.0) / 580.0, 0.0), 1.0)
+    let top: Float = Math.min(90.0, window.innerHeight * 0.12)
+    end Math.sqrt(t) * top
+]
+
+fun wn_drift(depth: Float) [
+    if depth < 0.5 [
+        end
+    ]
+    let w: Float = window.innerWidth
+    let h: Float = window.innerHeight
+    wn_ctx.beginPath()
+    wn_ctx.moveTo(0, h)
+    let x: Float = 0.0
+    while x <= w + 12.0 [
+        let wave: Float = 0.72 + 0.18 * Math.sin(x / 97.0) + 0.1 * Math.sin(x / 31.0 + 2.0)
+        wn_ctx.lineTo(x, h - depth * wave)
+        x = x + 12.0
+    ]
+    wn_ctx.lineTo(w, h)
+    wn_ctx.fillStyle = "#eef6ff"
+    wn_ctx.fill()
+]
+
+!! Girlanda z migajacymi lampkami pod gorna krawedzia okna
+fun wn_lights(now: Float) [
+    let colors = JSON.parse("[\"#ff4d5a\",\"#ffd23f\",\"#3ddc84\",\"#4db8ff\"]")
+    let step: Float = 46.0
+    let i = 0
+    let x: Float = 0.0
+    while x < window.innerWidth [
+        wn_ctx.beginPath()
+        wn_ctx.moveTo(x, 0)
+        wn_ctx.quadraticCurveTo(x + step / 2.0, 16, x + step, 0)
+        wn_ctx.strokeStyle = "#2f6b45"
+        wn_ctx.lineWidth = 1.5
+        wn_ctx.stroke()
+        let blink = (Math.floor(now / 700.0) + i) % 3
+        wn_ctx.globalAlpha = 1.0
+        if blink == 0 [
+            wn_ctx.globalAlpha = 0.45
+        ]
+        wn_ctx.beginPath()
+        wn_ctx.ellipse(x + step / 2.0, 13, 4, 6, 0, 0, 6.29)
+        wn_ctx.fillStyle = colors.at(i % 4)
+        wn_ctx.fill()
+        wn_ctx.globalAlpha = 1.0
+        x = x + step
+        i = i + 1
+    ]
+]
+
+fun wn_frame(now: Float) [
+    let dt: Float = Math.min((now - wn_last) / 1000.0, 0.1)
+    wn_last = now
+    if not document.hidden [
+        wn_seconds = wn_seconds + dt
+    ]
+    if wn_seconds - wn_saved > 2.0 [
+        wn_saved = wn_seconds
+        sessionStorage.setItem("hackeros_zima_czas", String(wn_seconds))
+    ]
+    wn_ctx.clearRect(0, 0, wn_canvas.width, wn_canvas.height)
+    let depth: Float = wn_depth()
+    wn_ctx.fillStyle = "rgba(255,255,255,0.85)"
+    let i = 0
+    while i < wn_flakes.length [
+        let f = wn_flakes.at(i)
+        f.y = f.y + dt * (18.0 + f.r * 16.0)
+        f.x = f.x + Math.sin(now / 900.0 + f.p) * dt * 18.0
+        if f.y > window.innerHeight - depth * 0.7 [
+            wn_flakes.splice(i, 1, wn_flake(false))
+        ]
+        wn_ctx.beginPath()
+        wn_ctx.arc(f.x, f.y, f.r, 0, 6.29)
+        wn_ctx.fill()
+        i = i + 1
+    ]
+    wn_drift(depth)
+    wn_lights(now)
+    requestAnimationFrame(wn_frame)
+]
+
+fun wn_apply(on: Bool) [
+    document.documentElement.classList.toggle("zima", on)
+    let b = document.getElementById("zima-btn")
+    if b != null [
+        b.setAttribute("aria-pressed", String(on))
+    ]
+]
+
+fun wn_toggle() [
+    let on = not document.documentElement.classList.contains("zima")
+    if on [
+        localStorage.setItem("hackeros_zima_off", "0")
+    ]
+    if not on [
+        localStorage.setItem("hackeros_zima_off", "1")
+    ]
+    wn_apply(on)
+]
+
+fun winter_start() [
+    if document.getElementById("zima-canvas") != null or not wn_season() [
+        end
+    ]
+    head_style("html.zima body{background-color:#0b1a30!important;background-image:radial-gradient(ellipse at 50% 0,#21446e 0,#0b1a30 65%)!important;background-attachment:fixed!important;padding-bottom:96px}html.zima header{background-color:#10223d!important;border-bottom:3px solid #eef6ff}html.zima h1,html.zima h2{text-shadow:0 0 14px rgba(170,215,255,.55)}#zima-canvas,#zima-drzewko{position:fixed;pointer-events:none;display:none}#zima-canvas{inset:0;z-index:9990}#zima-drzewko{right:12px;bottom:6px;width:clamp(70px,11vw,130px);z-index:9991}html.zima #zima-canvas,html.zima #zima-drzewko{display:block}#zima-btn{position:fixed;left:12px;bottom:12px;z-index:9992;width:40px;height:40px;border-radius:50%;border:2px solid #4db8ff;background:#10223d;color:#fff;font-size:20px;cursor:pointer}@media print{#zima-canvas,#zima-drzewko,#zima-btn{display:none!important}}")
+
+    wn_canvas = document.createElement("canvas")
+    wn_canvas.id = "zima-canvas"
+    wn_canvas.setAttribute("aria-hidden", "true")
+    document.body.appendChild(wn_canvas)
+    wn_ctx = wn_canvas.getContext("2d")
+
+    document.body.insertAdjacentHTML("beforeend", "<svg id=\"zima-drzewko\" viewBox=\"0 0 100 130\" aria-hidden=\"true\"><rect x=\"43\" y=\"108\" width=\"14\" height=\"18\" fill=\"#7a4a24\"/><path d=\"M50 16 76 52H62L86 82H70L96 112H4L30 82H14L38 52H24Z\" fill=\"#1f7a45\"/><path d=\"M50 16 63 34 55 31 50 37 44 31 37 34Z\" fill=\"#eef6ff\"/><path d=\"M50 2 54 12 64 12 56 19 59 29 50 23 41 29 44 19 36 12 46 12Z\" fill=\"#ffd23f\"/><g fill=\"#ff4d5a\"><circle cx=\"42\" cy=\"50\" r=\"4\"/><circle cx=\"63\" cy=\"76\" r=\"4\"/><circle cx=\"27\" cy=\"103\" r=\"4\"/></g><g fill=\"#4db8ff\"><circle cx=\"57\" cy=\"46\" r=\"4\"/><circle cx=\"36\" cy=\"78\" r=\"4\"/><circle cx=\"72\" cy=\"102\" r=\"4\"/></g><g fill=\"#ffd23f\"><circle cx=\"50\" cy=\"64\" r=\"3\"/><circle cx=\"52\" cy=\"96\" r=\"3\"/></g></svg>")
+
+    let btn = document.createElement("button")
+    btn.id = "zima-btn"
+    btn.type = "button"
+    btn.textContent = "❄"
+    btn.title = "Zimowy motyw / Winter theme"
+    btn.setAttribute("aria-label", "Zimowy motyw / Winter theme")
+    btn.addEventListener("click", wn_toggle)
+    document.body.appendChild(btn)
+
+    wn_seconds = Number(sessionStorage.getItem("hackeros_zima_czas") or "0")
+    let fake = wn_param("snieg")
+    if fake != null [
+        wn_seconds = Number(fake)
+    ]
+    wn_saved = wn_seconds
+
+    !! mniej ruchu w systemie = brak padajacych platkow
+    let count: Float = Math.min(140.0, window.innerWidth / 9.0)
+    if window.matchMedia("(prefers-reduced-motion: reduce)").matches [
+        count = 0.0
+    ]
+    let i = 0
+    while i < count [
+        wn_flakes.push(wn_flake(true))
+        i = i + 1
+    ]
+    wn_resize()
+    window.addEventListener("resize", wn_resize)
+    wn_apply(localStorage.getItem("hackeros_zima_off") != "1")
+    wn_last = performance.now()
+    requestAnimationFrame(wn_frame)
+]
