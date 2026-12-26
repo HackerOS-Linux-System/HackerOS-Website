@@ -1,3 +1,5 @@
+include <winter>
+
 fun head_tag(tag: Str, attrs: List<Str>) [
     let e = document.createElement(tag)
     let i = 0
@@ -22,6 +24,8 @@ fun boot_begin(lang: Str, title: Str) [
     if app != null [
         app.remove()
     ]
+    !! zimowy motyw startuje po wstawieniu markupu strony
+    setTimeout(winter_start, 0)
 ]
 
 fun body_attr(name: Str, value: Str) [
