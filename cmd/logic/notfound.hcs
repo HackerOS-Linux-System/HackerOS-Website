@@ -218,7 +218,7 @@ fun nf_seq_not_found() -> Any [
     seq.push(["dump: " + nf_hex(10), "d", 250, 1])
     seq.push([ok, "o", 500])
     seq.push(["$ cd " + nf_base + " && ls", "p", 500])
-    seq.push(["Home-page.html  download.html  releases.html  articles.html", "d", 250, 1])
+    seq.push(["Home-page.html  download.html  releases.html", "d", 250, 1])
     end seq
 ]
 
