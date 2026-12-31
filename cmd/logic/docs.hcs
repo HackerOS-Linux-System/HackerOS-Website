@@ -248,9 +248,9 @@ fun d_build_editions_pane(c: Any, lang: Str) -> Any [
     div.appendChild(d_el("h2", c.h2))
 
     !! [nazwa, klucz w tlumaczeniu, obrazek, link do dokumentacji]
-    let names = ["Official", "Hydra", "GNOME", "XFCE", "Blue", "Gaming", "Cybersecurity", "Cybersecurity Default", "LTS", "Atomic", "Server", "NVIDIA", "Container"]
-    let keys = ["official", "hydra", "gnome", "xfce", "blue", "gaming", "cybersec", "cybersecdefault", "lts", "atomic", "server", "nvidia", "container"]
-    let imgs = ["official-edition.png", "hydra-edition.png", "gnome-edition.png", "xfce-edition.png", "blue-edition.png", "gaming-edition.png", "", "cybersecurity-default-edition.png", "", "", "", "", ""]
+    let names = ["Official", "Hydra", "GNOME", "XFCE", "Blue", "Gaming", "Cybersecurity", "Cybersecurity Default", "LTS", "Atomic", "NVIDIA", "Container"]
+    let keys = ["official", "hydra", "gnome", "xfce", "blue", "gaming", "cybersec", "cybersecdefault", "lts", "atomic", "nvidia", "container"]
+    let imgs = ["official-edition.png", "hydra-edition.png", "gnome-edition.png", "xfce-edition.png", "blue-edition.png", "gaming-edition.png", "", "cybersecurity-default-edition.png", "", "", "", ""]
     let blue_docs = "https://hackeros-linux-system.github.io/HackerOS-Website/tools-docs/Blue-Environment/docs.html"
 
     let i = 0
